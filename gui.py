@@ -38,6 +38,18 @@ def parse_hex_bytes(text: str) -> bytes:
             "只能包含十六进制字符 0-9 / a-f（可带空格或逗号），例如: 01 或 1A2B"
         ) from None
 
+APP_TITLE = "BESNEL IMEI & SN Writer"
+APP_VERSION = "v1.2.0"
+APP_BUILD = "2026-12-31"
+APP_AUTHOR = "fly.fu@besnel.com"
+APP_COMPANY = "BESNEL"
+APP_COPYRIGHT = "Copyright (c) 2026 BESNEL. All rights reserved."
+CHANGELOG = [
+    ("v1.2.0", "2026-12-31", "新增关于对话框；界面布局优化"),
+    ("v1.1.0", "2026-12-30", "新增 BSN 读写 (NV 6860)；Cal Flag 读 NV 2499；读号结果自动回填显示框；修复自定义 NV 写入与帧格式"),
+    ("v1.0.0", "2026-12-29", "首个版本：纯 DIAG 协议实现 SN/IMEI/BT/WiFi 读写，无需 QMSL dll"),
+]
+
 DEFAULTS = {
     "write_sn": "12345678901234",
     "write_bsn": "12345678901234",
@@ -57,7 +69,7 @@ DEFAULTS = {
 class App:
     def __init__(self, root: tk.Tk, *, diag_port_factory=None, simulate: bool = False):
         self.root = root
-        self.root.title("BESNEL IMEI & SN Writer")
+        self.root.title(APP_TITLE)
         self.root.geometry("940x855")
         self.root.resizable(True, False)
         self.simulate = simulate
@@ -71,7 +83,9 @@ class App:
     def _build_ui(self) -> None:
         top = ttk.Frame(self.root, padding=(12, 8))
         top.pack(fill="x")
-        ttk.Label(top, text="BESNEL IMEI & SN Writer", font=("Arial", 16, "bold")).pack(side="left", padx=(0, 20))
+        ttk.Label(top, text=APP_TITLE, font=("Arial", 16, "bold")).pack(side="left", padx=(0, 20))
+        # 右上角按钮组：About 必须先 pack(side="right") 才能位于最右侧
+        ttk.Button(top, text="关于 / About", width=12, command=self._show_about).pack(side="right", padx=(12, 0))
         self.port_var = tk.StringVar()
         ports = list_all_ports()
         self.port_var.set(ports[0] if ports else "COM")
@@ -432,6 +446,48 @@ class App:
                 ))
 
         threading.Thread(target=wrapped, daemon=True).start()
+
+    def _show_about(self) -> None:
+        """Modal about dialog: author / version / changelog."""
+        win = tk.Toplevel(self.root)
+        win.title("关于 / About")
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.configure(padx=4, pady=4)
+
+        frm = ttk.Frame(win, padding=(28, 20))
+        frm.pack(fill="both", expand=True)
+
+        ttk.Label(frm, text="BESNEL", font=("Arial", 22, "bold"), foreground="#1a3f7a").pack()
+        ttk.Label(frm, text="IMEI & SN Writer", font=("Arial", 13)).pack(pady=(0, 12))
+
+        info = ttk.Frame(frm)
+        info.pack()
+        rows = [
+            ("版本 / Version:", f"{APP_VERSION} (Build {APP_BUILD})"),
+            ("作者 / Author:", APP_AUTHOR),
+            ("公司 / Company:", APP_COMPANY),
+        ]
+        for idx, (k, v) in enumerate(rows):
+            ttk.Label(info, text=k, font=("Arial", 10, "bold")).grid(row=idx, column=0, sticky="w", padx=(0, 8), pady=2)
+            ttk.Label(info, text=v, font=("Arial", 10)).grid(row=idx, column=1, sticky="w", pady=2)
+
+        clog = ttk.LabelFrame(frm, text="更新记录 / Changelog", padding=8)
+        clog.pack(fill="x", pady=(14, 0))
+        for ver, date, desc in CHANGELOG:
+            ttk.Label(clog, text=f"{ver} ({date})", font=("Arial", 9, "bold"), foreground="#555555").pack(anchor="w")
+            ttk.Label(clog, text=f"    {desc}", font=("Arial", 9), wraplength=380, justify="left").pack(anchor="w")
+
+        ttk.Label(frm, text=APP_COPYRIGHT, font=("Arial", 8), foreground="#888888").pack(pady=(10, 0))
+        ttk.Button(frm, text="确定 / OK", width=12, command=win.destroy).pack(pady=(10, 0))
+
+        # 模态 + 居中于主窗口
+        win.grab_set()
+        win.update_idletasks()
+        w, h = win.winfo_reqwidth(), win.winfo_reqheight()
+        x = self.root.winfo_x() + (self.root.winfo_width() - w) // 2
+        y = self.root.winfo_y() + (self.root.winfo_height() - h) // 2
+        win.geometry(f"+{max(x, 0)}+{max(y, 0)}")
 
     def _save_log(self) -> None:
         path = filedialog.asksaveasfilename(defaultextension=".log", initialfile="result.log")
