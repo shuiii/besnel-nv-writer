@@ -3,7 +3,7 @@
 
 a = Analysis(
     ['cli.py'],
-    pathex=['.'],
+    pathex=[],
     binaries=[],
     datas=[],
     hiddenimports=[],
