@@ -1,0 +1,79 @@
+{
+  "target": {
+    "path": "D:\\soft\\写号工具\\QUALCOMM SPECIAL TOOL.exe",
+    "product": "QMSL_IMEI&SN Writer V1.4 -- 20141026",
+    "file_version": "1.4.10.26",
+    "compiler": "Borland Delphi (VCL, MSVC10 runtime)",
+    "runtime_dependency": "QMSL_MSVC10R.dll (fallback QMSL_MSVC8R.dll)",
+    "result_log_sample": "D:\\soft\\写号工具\\result.log"
+  },
+  "study_method": "craft-anything/storytold Deep-mode clean-room study + PE/DFM/Disassembly evidence",
+  "qmsl_imports": {
+    "0x47ae80": "QLIB_SetLibraryMode",
+    "0x47ae84": "QLIB_GetLibraryCapabilities",
+    "0x47ae88": "QLIB_ConnectServer",
+    "0x47ae8c": "QLIB_StartLogging",
+    "0x47ae90": "QLIB_GetComPortNumber",
+    "0x47ae94": "QLIB_IsPhoneConnected",
+    "0x47ae98": "QLIB_FlushRxBuffer",
+    "0x47ae9c": "QLIB_DIAG_NV_WRITE_F",
+    "0x47aea0": "QLIB_DIAG_NV_READ_F",
+    "0x47aea4": "QLIB_DIAG_NV_WRITE_EXT_F",
+    "0x47aea8": "QLIB_DIAG_NV_READ_EXT_F",
+    "0x47aeac": "QLIB_DIAG_CONTROL_F",
+    "0x47aeb0": "QLIB_StopLogging",
+    "0x47aeb4": "QLIB_DisconnectServer",
+    "0x47aeb8": "QLIB_DisconnectAllServers",
+    "0x47aebc": "QLIB_FTM_GET_ADC_VAL"
+  },
+  "nv_map": [
+    {"ui": "Write/Read SN (WriteSN/SerialNumber)", "nv_dec": 2497, "nv_hex": "0x09C1", "api": "NV_*_F (legacy 0x26/0x27)", "size": 32, "codec": "ASCII zero-padded"},
+    {"ui": "Write/Read BSN", "nv_dec": 6860, "nv_hex": "0x1ACC", "api": "NV_*_F (legacy 0x26/0x27)", "size": 32, "codec": "ASCII zero-padded"},
+    {"ui": "Write/Read IMEI_1/IMEI_2 (NV_UE_IMEI_I)", "nv_dec": 550, "nv_hex": "0x0226", "api": "NV_*_EXT_F (0x4B/0x30 subcmd 1/2)", "size": 9, "context": "0=IMEI_1, 1=IMEI_2", "codec": "ConvertIMEI 15-digit -> 9 bytes (0x407238)"},
+    {"ui": "Write/Read BT (WriteBDA/BD Address)", "nv_dec": 447, "nv_hex": "0x01BF", "api": "NV_*_F (legacy 0x26/0x27)", "size": 6, "codec": "12 hex -> 6 BCD bytes reversed"},
+    {"ui": "Write/Read WIFI (WriteMAC/MAC Address)", "nv_dec": 4678, "nv_hex": "0x1246", "api": "NV_*_F (legacy 0x26/0x27)", "size": 6, "codec": "12 hex -> 6 BCD bytes straight"},
+    {"ui": "Read Other: SW Ver", "nv_dec": 2498, "nv_hex": "0x09C2", "api": "NV_READ_F", "size": 64},
+    {"ui": "Read Other: Cal Flag", "nv_dec": 2499, "nv_hex": "0x09C3", "api": "NV_READ_F", "size": 64},
+    {"ui": "Read Other: CK Ver", "nv_dec": 2500, "nv_hex": "0x09C4", "api": "NV_READ_F", "size": 64},
+    {"ui": "Commit on finish (0x4086f0)", "nv_dec": 453, "nv_hex": "0x01C5", "api": "NV_WRITE_F (legacy 0x27, verified at 0x4073bc call [0x47ae9c])", "size": 1, "value": "0x00", "after": "QLIB_DIAG_CONTROL_F(h, 2 = MODE_RESET_F) then disconnect (phone resets)"}
+  ],
+  "wire_protocol": {
+    "framing": "<escaped(payload || crc16_le)> 0x7E (trailing 0x7E terminator, NO leading 0x7E required; shared-flag 7E f1 7E f2 7E also decoded)",
+    "escaping": "7E->7D 5E, 7D->7D 5D (mandatory — unescaped 0x7E inside NV data truncates frame; decoder tries raw CRC first then unescaped CRC)",
+    "crc": "CRC-16/X-25: reflected poly 0x8408, init 0xFFFF, xorout 0xFFFF, appended LE (good residual 0xF0B8)",
+    "sources": [
+      "Live QMSL_MSVC10R.dll in-process IAT hook on WriteFile/ReadFile of COM17 (Qualcomm HS-USB Diagnostics 90DB) + pyserial verification",
+      "Qualcomm nvdiag.h / nvdiag.c and nvio.c (nvio.c: efs_stat(f_name) == -1 -> returns NV_NOTACTIVE_S = 5)",
+      "QMSL_Diag.h — nv_stat_enum_type: 0=DONE, 3=FULL, 4=FAIL, 5=NOTACTIVE, 6=BADPARM, 7=READONLY; MODE_RESET_F=2"
+    ],
+    "commands": {
+      "DIAG_NV_READ_F": "0x26 <nv_item u16 LE>",
+      "DIAG_NV_WRITE_F": "0x27 <nv_item u16 LE> <data padded to 128 bytes>",
+      "DIAG_SPC_F": "0x41 <6 ASCII digits>; response 41 01 = unlock OK (default 000000 verified on trinket/90DB)",
+      "DIAG_EXT_BUILD_ID_F": "0x7C -> returns build string e.g. MPSS.AT.4.3.1.c25-00003-NICOBAR_GEN_PACK (verified live)",
+      "DIAG_CONTROL_F": "0x29 <mode u8> (original commit sends mode=2 MODE_RESET_F; tolerate silent reboot)",
+      "DIAG_SUBSYS_CMD_F": "0x4B 0x30 <subcmd u16 LE> <nv_item u16 LE> <ctx u16 LE> (8-byte header, NO trailing 0x00) [<data padded to 128 bytes>]",
+      "NV_READ_EXT subcmd": "0x0001",
+      "NV_WRITE_EXT subcmd": "0x0002"
+    },
+    "response": "trailing 0x7E; legacy body 133B: 0x26/0x27 <nv_item u16> <item_data[128]> <nv_stat u16 LE>; ext body 138B: 4B 30 <subcmd u16> <item u16> <ctx u16> <item_data[128]> <nv_stat u16 LE>",
+    "live_verified_2026_12_24": {
+      "device": "trinket USB PID 90DB (diag,serial_cdev,rmnet,dpl,qdss,adb), DIAG on MI_00 COM17; baseband MPSS.AT.4.3.1 NICOBAR_GEN_PACK, CFUN=1",
+      "spc_000000": "returned 41 01 (unlocked)",
+      "nv_2497_sn": "before write status=5; after legacy write '12345678901234' status=0 and readback matched",
+      "inactive_nv_550_447_4678": "return status=5 NV_NOTACTIVE_S because device had factory reset (reboot,factory_reset) and these NV EFS files do not exist yet; write activates them"
+    },
+    "real_firmware_caveats": "nv_stat=5 (NV_NOTACTIVE_S) is normal on never-written NV items, NOT a protocol failure; write activates them. SPC lock returns 0x42 or nv_stat=7 NV_READONLY_S. NV 550 context is SIM slot index on 3GPP2/dual-SIM modems"
+  },
+  "codec_examples": {
+    "convert_imei": "954091051099226 -> 08 9A 45 90 01 15 90 29 62",
+    "bt_nv447": "DE1234567890 -> 90 78 56 34 12 DE",
+    "mac_nv4678": "1234567890AB -> 12 34 56 78 90 AB"
+  },
+  "ui_layout": {
+    "source": "RT_RCDATA TFORM1 binary DFM (73360 bytes @ RVA 0x8D774)",
+    "window": "622x590",
+    "groups": ["Write Item (SN, IMEI_1, IMEI_2, BT, WIFI)", "Read Item (SN, IMEI_1, IMEI_2, BT, WIFI, Other)"],
+    "controls": ["Message label", "Memo1 log", "START", "Exit"]
+  }
+}

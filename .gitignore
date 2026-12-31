@@ -1,0 +1,14 @@
+# 逆向取证材料不入库（含原厂 DLL 反汇编等敏感内容）
+rev/
+craft_study/
+*.log
+*.miora
+result.log
+
+__pycache__/
+*.pyc
+build/
+dist/*.txt
+
+# 旧版界面截图保留最新两张
+gui_preview.png
